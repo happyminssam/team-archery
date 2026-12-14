@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>팀 양궁 대결</title>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/common.css">
+<style>
+body{min-height:100dvh;background:linear-gradient(#7cc6f2,#cfeeff 55%,#5cb860 55%,#3a8f45);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pscreen{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
+.pscreen h1{font-size:44px}
+.pbox{background:var(--card);border-radius:24px;padding:24px;width:100%;max-width:380px;box-shadow:0 12px 30px rgb(0 0 0/.18)}
+#joinForm{display:flex;flex-direction:column;gap:12px}
+#nick{font:inherit;font-size:20px;padding:14px 16px;border-radius:14px;border:2px solid #d8d2bb;background:#fff;color:var(--ink);text-align:center;min-height:56px;user-select:text;-webkit-user-select:text}
+#joinForm button{min-height:56px;font-size:20px}
+.note{font-size:14px;color:#3d4d42;margin:0}
+.teamcard{border-radius:26px;padding:30px 24px;width:100%;max-width:380px;color:#fff;background:#6b7c72;box-shadow:0 12px 30px rgb(0 0 0/.2)}
+.teamcard small{font-size:16px;opacity:.9}
+.teamcard b{display:block;font-family:"Black Han Sans";font-weight:400;font-size:52px;line-height:1.1;margin:6px 0}
+.wmsg{font-size:18px;font-weight:700;margin:0}
+.stage{position:fixed;inset:0;touch-action:none;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:calc(12px + env(safe-area-inset-top)) 14px 0;pointer-events:none}
+.tchip{display:inline-block;color:#fff;border-radius:99px;padding:6px 14px;font-weight:900;font-size:16px;background:#555}
+.hmode{display:block;font-size:13px;font-weight:700;margin-top:6px}
+.hr{text-align:right;line-height:1}
+.hr b{font-family:"Black Han Sans";font-weight:400;font-size:44px;display:block}
+.hr small{font-size:13px;font-weight:700}
+.quiver{position:absolute;left:14px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:5px;pointer-events:none;flex-wrap:wrap;max-width:45%}
+.quiver i{width:10px;height:34px;border-radius:4px;background:#fff;box-shadow:0 1px 3px rgb(0 0 0/.3)}
+.quiver i.used{opacity:.25}
+.quiver span{color:#fff;font-weight:900;text-shadow:0 1px 3px rgb(0 0 0/.4)}
+.wind{position:absolute;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));background:rgb(255 255 255/.9);border-radius:14px;padding:8px 12px;font-weight:900;font-size:16px;pointer-events:none}
+.hint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));width:min(88%,360px);text-align:center;color:#fff;font-weight:700;font-size:15px;text-shadow:0 1px 4px rgb(0 0 0/.5);pointer-events:none}
+.pop{position:absolute;left:50%;top:18%;transform:translateX(-50%);font-family:"Black Han Sans";font-size:72px;color:#fff;text-shadow:0 4px 0 rgb(0 0 0/.25);pointer-events:none;opacity:0;white-space:nowrap}
+.pop.on{animation:score 1.1s ease-out}
+@keyframes score{0%{opacity:0;transform:translate(-50%,20px) scale(.5)}20%{opacity:1;transform:translate(-50%,0) scale(1.15)}70%{opacity:1;transform:translate(-50%,-6px) scale(1)}100%{opacity:0;transform:translate(-50%,-30px)}}
+#bExitPractice{position:absolute;top:calc(64px + env(safe-area-inset-top));left:14px;background:rgb(255 255 255/.9);font-size:14px}
+.myscore{font-family:"Black Han Sans";font-size:96px;line-height:1}
+.rank{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;text-align:left}
+.rank li{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;color:#fff;font-weight:900}
+.rank li b{margin-left:auto;font-family:"Black Han Sans";font-weight:400;font-size:24px}
+.rank li.me{outline:3px solid var(--ink)}
+.offline{position:fixed;top:0;left:0;right:0;background:#e63946;color:#fff;text-align:center;font-weight:700;font-size:14px;padding:calc(6px + env(safe-area-inset-top)) 8px 6px;z-index:9}
+</style>
+</head>
+<body>
+<div id="offline" class="offline hide">서버에 다시 연결하는 중…</div>
+<section id="pJoin" class="pscreen">
+  <h1>팀 양궁 대결</h1>
+  <div class="pbox">
+    <form id="joinForm">
+      <label for="nick" style="font-weight:700">닉네임을 입력하세요</label>
+      <input id="nick" maxlength="10" placeholder="예: 활쏘는다람쥐" autocomplete="off" enterkeyhint="go">
+      <button class="go" type="submit">입장하기</button>
+    </form>
+  </div>
+  <p class="note">소리가 나요. 무음 모드를 풀면 더 재밌어요.</p>
+</section>
+<section id="pWait" class="pscreen hide">
+  <div id="teamCard" class="teamcard"><small>나의 팀</small><b id="tName">배정 대기 중</b><span id="tInfo"></span></div>
+  <p id="waitMsg" class="wmsg"></p>
+  <button id="bPractice" class="go">기다리는 동안 연습하기</button>
+</section>
+<section id="pStage" class="stage hide">
+  <canvas id="cv"></canvas>
+  <div class="hud">
+    <div><span id="hTeam" class="tchip"></span><span id="hMode" class="hmode"></span></div>
+    <div class="hr"><b id="hScore">0</b><small>내 점수</small></div>
+  </div>
+  <button id="bExitPractice" class="hide">연습 끝내기</button>
+  <div id="quiver" class="quiver"></div>
+  <div id="wind" class="wind"></div>
+  <div id="hint" class="hint"></div>
+  <div id="pop" class="pop"></div>
+</section>
+<section id="pDone" class="pscreen hide">
+  <div class="pbox">
+    <p style="margin:0;font-weight:700">내 점수</p>
+    <div id="dScore" class="myscore">0</div>
+    <p id="dShots" class="note"></p>
+  </div>
+  <div class="pbox">
+    <p id="dTeam" style="margin:0 0 10px;font-weight:900;font-size:20px"></p>
+    <ul id="dRank" class="rank"></ul>
+    <p id="dMsg" class="note" style="margin-top:10px"></p>
+  </div>
+</section>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/common.js"></script>
+<script>
+{
+const sock = io();
+const me = { pid: lsGet("arch_pid") || rid(), name: lsGet("arch_name") || "", joined: !!lsGet("arch_joined") };
+lsSet("arch_pid", me.pid);
+let HS = null, myShots = [], myGid = null, practice = false, pendingUntil = 0;
+
+function join() { sock.emit("join", { pid: me.pid, name: me.name }); }
+sock.on("connect", () => { $("#offline").classList.add("hide"); if (me.joined) join(); });
+sock.on("disconnect", () => $("#offline").classList.remove("hide"));
+sock.on("state", st => {
+  HS = st;
+  const mine = st.players.find(p => p.pid === me.pid);
+  if (me.joined && !mine && sock.connected) join();
+  const fresh = myGid !== st.gid;
+  if (fresh) { myGid = st.gid; myShots = []; }
+  if (mine && (Date.now() > pendingUntil || mine.shots.length >= myShots.length)) myShots = mine.shots.map(s => s.slice());
+  if (fresh || (!practice && !G.flying && G.stuck.length !== myShots.length)) { if (!practice) G.stuck = myShots.map(s => [s[1], s[2]]); }
+  if (st.phase === "play" && practice) { practice = false; G.stuck = myShots.map(s => [s[1], s[2]]); newArrow(); }
+  render();
+});
+function myTeam() {
+  const p = HS && HS.players.find(x => x.pid === me.pid);
+  return p && Number.isInteger(p.team) ? p.team : null;
+}
+function show(id) { for (const s of ["#pJoin", "#pWait", "#pStage", "#pDone"]) $(s).classList.toggle("hide", s !== id); }
+function render() {
+  if (!me.joined) { show("#pJoin"); stopLoop(); return; }
+  const t = myTeam(), ph = HS ? HS.phase : null;
+  if (practice && ph !== "play") return showStage();
+  if (ph === "play" && t != null && myShots.length < HS.arrows) return showStage();
+  if ((ph === "play" && t != null) || ph === "end") return showDone();
+  stopLoop(); show("#pWait");
+  $("#teamCard").style.background = t != null ? teamColor(t) : "#6b7c72";
+  $("#tName").textContent = t != null ? teamName(t) : "배정 대기 중";
+  const cnt = t != null ? HS.players.filter(p => p.team === t && p.online).length : 0;
+  $("#tInfo").textContent = t != null ? `${me.name} 님 포함 ${cnt}명` : `${me.name} 님, 입장 완료!`;
+  $("#waitMsg").textContent = !HS ? "서버와 연결하는 중이에요." : t == null ? "진행자가 팀을 나누면 여기에 팀이 표시돼요." : "곧 경기가 시작돼요. 화면을 켜 두세요!";
+}
+function showDone() {
+  stopLoop(); show("#pDone");
+  const t = myTeam();
+  $("#dScore").textContent = sumShots(myShots);
+  $("#dShots").textContent = myShots.map(s => s[0]).join(" · ");
+  $("#dTeam").textContent = t != null ? `${teamName(t)} 합계 ${HS.totals[t] || 0}점` : "";
+  $("#dTeam").style.color = t != null ? teamColor(t) : "";
+  const order = HS.totals.map((v, i) => i).sort((a, b) => HS.totals[b] - HS.totals[a]);
+  $("#dRank").innerHTML = order.map((i, r) => `<li class="${i === t ? "me" : ""}" style="background:${teamColor(i)}">${r + 1}위 ${teamName(i)}<b>${HS.totals[i]}</b></li>`).join("");
+  $("#dMsg").textContent = HS.phase === "end" ? (HS.mvp ? `최고 득점 ${HS.mvp.name} ${HS.mvp.score}점` : "경기가 끝났어요!") : "모든 화살을 쐈어요! 다른 사람들을 기다리는 중…";
+}
+if (me.name) $("#nick").value = me.name;
+$("#joinForm").addEventListener("submit", e => {
+  e.preventDefault();
+  me.name = ($("#nick").value || "").trim().slice(0, 10) || "참가자";
+  me.joined = true; lsSet("arch_name", me.name); lsSet("arch_joined", true);
+  ensureAudio(); join(); render();
+});
+$("#bPractice").addEventListener("click", () => { practice = true; G.stuck = []; newArrow(); ensureAudio(); render(); });
+$("#bExitPractice").addEventListener("click", () => { practice = false; G.stuck = myShots.map(s => [s[1], s[2]]); render(); });
+
+/* ---------------- 양궁 스테이지 ---------------- */
+const cv = $("#cv"), cx = cv.getContext("2d");
+const G = { pressing: false, pressT: 0, wind: 0, flying: null, stuck: [], ready: 0, amp: .85, raf: 0 };
+let W = 0, H = 0, DPR = 1;
+function resize() { DPR = Math.min(2, window.devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * DPR; cv.height = H * DPR; }
+window.addEventListener("resize", resize);
+const now = () => performance.now() / 1000;
+function newArrow() { G.wind = +(Math.random() * 2 - 1).toFixed(2); G.ready = now() + .2; G.pressing = false; G.flying = null; }
+newArrow();
+function geo() { const R = Math.min(W * .40, H * .21); return { tx: W / 2, ty: H * .36, R, bx: W / 2, by: H * .84 }; }
+function canShoot() {
+  if (G.flying || now() < G.ready) return false;
+  if (practice) return true;
+  return HS && HS.phase === "play" && myTeam() != null && myShots.length < HS.arrows;
+}
+function showStage() {
+  show("#pStage");
+  $("#bExitPractice").classList.toggle("hide", !practice);
+  const t = myTeam();
+  $("#hTeam").textContent = !practice && t != null ? teamName(t) : "연습";
+  $("#hTeam").style.background = !practice && t != null ? teamColor(t) : "#555";
+  $("#hMode").textContent = practice ? "연습 모드 · 점수에 들어가지 않아요" : `팀 합계 ${HS.totals[t] || 0}점`;
+  $("#hScore").textContent = practice ? "–" : sumShots(myShots);
+  renderQuiver(); renderWind();
+  if (!G.flying && !G.pressing) setHint();
+  if (!G.raf) { resize(); G.raf = requestAnimationFrame(loop); }
+}
+function stopLoop() { if (G.raf) cancelAnimationFrame(G.raf); G.raf = 0; G.pressing = false; }
+function renderQuiver() {
+  const q = $("#quiver");
+  if (practice) { q.innerHTML = "<span>화살 무제한</span>"; return; }
+  q.innerHTML = Array.from({ length: HS.arrows }, (_, i) => `<i class="${i < myShots.length ? "used" : ""}"></i>`).join("");
+}
+function renderWind() {
+  const w = G.wind, ms = Math.abs(w * 4).toFixed(1);
+  $("#wind").textContent = Math.abs(w) < .08 ? "바람 없음" : `바람 ${w < 0 ? "← " : ""}${ms}m/s${w > 0 ? " →" : ""}`;
+}
+function setHint(t) { $("#hint").textContent = t || "화면을 길게 눌러 활을 당기고, 조준이 과녁 가운데 올 때 손을 떼세요"; }
+function sway(t) { return [Math.sin(t * 1.25) * .62 + Math.sin(t * 2.7 + 1.3) * .38, Math.sin(t * 1.55 + 2.1) * .6 + Math.sin(t * 3.1 + .4) * .4]; }
+function aim(t) {
+  const { tx, ty, R } = geo();
+  let target = .85, hold = 0;
+  if (G.pressing) {
+    hold = t - G.pressT;
+    if (hold < .9) target = .85 - .7 * (1 - (1 - hold / .9) ** 2);
+    else if (hold < 2.3) target = .15;
+    else target = Math.min(1.3, .15 + (hold - 2.3) * .5);
+  }
+  G.amp += (target - G.amp) * .12;
+  const [sx, sy] = sway(t);
+  let jx = 0, jy = 0;
+  if (G.pressing && hold > 2.3) { const j = Math.min(1, (hold - 2.3) / 1.5) * .06; jx = (Math.random() - .5) * j; jy = (Math.random() - .5) * j; }
+  return { rx: tx + (sx * G.amp + jx) * R, ry: ty + (sy * G.amp + jy) * R, hold };
+}
+function press(e) {
+  if (e && e.cancelable) e.preventDefault();
+  ensureAudio();
+  if (!canShoot()) return;
+  G.pressing = true; G.pressT = now();
+  if (e && e.pointerId != null) try { $("#pStage").setPointerCapture(e.pointerId); } catch (_) {}
+  setHint("조준이 가장 흔들리지 않을 때 놓으세요!");
+}
+function release() {
+  if (!G.pressing) return;
+  const t = now(), { rx, ry, hold } = aim(t), { R, bx, by } = geo();
+  G.pressing = false;
+  if (hold < .18) { setHint("짧게 누르면 화살이 나가지 않아요. 길게 눌렀다 떼세요!"); return; }
+  const pw = Math.min(1, hold / .9);
+  const ix = rx + G.wind * .35 * R + (Math.random() - .5) * .03 * R;
+  const iy = ry + (1 - pw) * 1.7 * R + (Math.random() - .5) * .03 * R;
+  G.flying = { x0: bx, y0: by - H * .05, x1: ix, y1: iy, t0: t, dur: .42 };
+  twang(); setHint(" ");
+}
+const stage = $("#pStage");
+stage.addEventListener("pointerdown", e => { if (e.target.closest("button")) return; press(e); });
+stage.addEventListener("pointerup", release);
+stage.addEventListener("pointercancel", release);
+stage.addEventListener("contextmenu", e => e.preventDefault());
+window.addEventListener("keydown", e => { if (e.code === "Space" && !e.repeat && !stage.classList.contains("hide")) press(e); });
+window.addEventListener("keyup", e => { if (e.code === "Space") release(); });
+
+function land(f) {
+  const { tx, ty, R } = geo();
+  const nx = (f.x1 - tx) / R, ny = (f.y1 - ty) / R, dist = Math.hypot(nx, ny);
+  const sc = dist <= 1 ? 11 - Math.max(1, Math.ceil(dist * 10)) : 0;
+  if (dist < 1.25) G.stuck.push([nx, ny]);
+  if (practice && G.stuck.length > 8) G.stuck.shift();
+  thunk(sc);
+  try { navigator.vibrate && navigator.vibrate(sc >= 9 ? [40, 40, 80] : 35); } catch (_) {}
+  const pop = $("#pop"); pop.textContent = sc === 10 ? "10점 명중!" : sc ? sc + "점" : "빗나감";
+  pop.style.color = sc >= 9 ? "#ffcc33" : "#fff";
+  pop.classList.remove("on"); void pop.offsetWidth; pop.classList.add("on");
+  if (!practice && HS && HS.phase === "play") {
+    const shot = [sc, Math.round(nx * 100) / 100, Math.round(ny * 100) / 100];
+    myShots.push(shot); pendingUntil = Date.now() + 4000;
+    sock.emit("shot", { gid: HS.gid, s: shot[0], x: shot[1], y: shot[2] }, () => { pendingUntil = 0; });
+    $("#hScore").textContent = sumShots(myShots); renderQuiver();
+    if (myShots.length >= HS.arrows) { setTimeout(render, 1500); return; }
+  }
+  setTimeout(() => { newArrow(); renderWind(); setHint(); }, 900);
+}
+function drawStuck(x, y, R, col) {
+  const c = cx, r = Math.max(3, R * .035);
+  c.strokeStyle = col; c.lineWidth = Math.max(2, r * .6); c.lineCap = "round";
+  for (let a = 0; a < 3; a++) { const an = -Math.PI / 2 + a * 2.094; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(an) * r * 2.2, y + Math.sin(an) * r * 2.2); c.stroke(); }
+  c.fillStyle = "#3b2a1a"; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+}
+function drawScene() {
+  const c = cx, { tx, ty, R } = geo();
+  c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const hz = ty + R * 1.05;
+  let g = c.createLinearGradient(0, 0, 0, hz); g.addColorStop(0, "#6fbfef"); g.addColorStop(1, "#d6f1ff");
+  c.fillStyle = g; c.fillRect(0, 0, W, hz);
+  c.fillStyle = "#3f7d4a"; c.beginPath(); c.moveTo(0, hz);
+  for (let x = 0; x <= W + 24; x += 24) c.lineTo(x, hz - 14 - Math.sin(x * .05) * 8 - Math.sin(x * .013) * 10);
+  c.lineTo(W, hz); c.fill();
+  g = c.createLinearGradient(0, hz, 0, H); g.addColorStop(0, "#6cc26a"); g.addColorStop(1, "#2f8a3c");
+  c.fillStyle = g; c.fillRect(0, hz, W, H - hz);
+  c.strokeStyle = "rgba(255,255,255,.25)"; c.lineWidth = 1;
+  for (let i = 1; i < 6; i++) { const y = hz + (H - hz) * (i / 6) ** 1.6; c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+  c.strokeStyle = "#7a5230"; c.lineWidth = Math.max(4, R * .06); c.lineCap = "round";
+  c.beginPath(); c.moveTo(tx - R * .55, ty + R * .4); c.lineTo(tx - R * .8, hz + R * .35); c.moveTo(tx + R * .55, ty + R * .4); c.lineTo(tx + R * .8, hz + R * .35); c.stroke();
+  c.fillStyle = "rgba(0,0,0,.18)"; c.beginPath(); c.ellipse(tx, hz + R * .38, R, R * .12, 0, 0, 7); c.fill();
+  c.fillStyle = "#f4ecd8"; c.beginPath(); c.arc(tx, ty, R * 1.08, 0, 7); c.fill();
+  for (let k = 10; k >= 1; k--) {
+    const sc = 11 - k; c.fillStyle = ringColor(sc); c.beginPath(); c.arc(tx, ty, R * k / 10, 0, 7); c.fill();
+    c.strokeStyle = sc >= 3 && sc <= 4 ? "rgba(255,255,255,.7)" : "rgba(0,0,0,.45)"; c.lineWidth = 1; c.stroke();
+  }
+  const t = myTeam(), tcol = !practice && t != null ? teamColor(t) : "#ff5a5a";
+  for (const [nx, ny] of G.stuck) drawStuck(tx + nx * R, ty + ny * R, R, tcol);
+  return tcol;
+}
+function loop() {
+  G.raf = requestAnimationFrame(loop);
+  if (!W || cv.clientWidth !== W || cv.clientHeight !== H) resize();
+  const t = now(), c = cx, tcol = drawScene();
+  const { R, bx, by } = geo(), { rx, ry, hold } = aim(t);
+  const draw = G.pressing ? Math.min(1, hold / .9) : 0;
+  const bw = Math.min(W * .34, 190), pull = draw * H * .07;
+  const shake = G.pressing && hold > 2.3 ? (Math.random() - .5) * Math.min(6, (hold - 2.3) * 4) : 0;
+  c.save(); c.translate(bx + shake, by);
+  c.strokeStyle = "#5a3a1e"; c.lineWidth = 9; c.lineCap = "round";
+  c.beginPath(); c.moveTo(-bw, 10); c.quadraticCurveTo(-bw * .5, -38, 0, -30); c.quadraticCurveTo(bw * .5, -38, bw, 10); c.stroke();
+  c.strokeStyle = "#e9e2cf"; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(-bw, 10); c.lineTo(0, 10 + pull); c.lineTo(bw, 10); c.stroke();
+  if (!G.flying && canShoot()) {
+    c.strokeStyle = "#7a5230"; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(0, 10 + pull); c.lineTo(0, -H * .1 + pull * .3); c.stroke();
+    c.fillStyle = "#555"; c.beginPath(); c.moveTo(0, -H * .1 - 12 + pull * .3); c.lineTo(-6, -H * .1 + pull * .3); c.lineTo(6, -H * .1 + pull * .3); c.fill();
+    c.fillStyle = tcol; c.fillRect(-6, 2 + pull, 12, 10);
+  }
+  c.restore();
+  if (G.flying) {
+    const f = G.flying, p = Math.min(1, (t - f.t0) / f.dur), e = 1 - (1 - p) ** 2;
+    const x = f.x0 + (f.x1 - f.x0) * e, y = f.y0 + (f.y1 - f.y0) * e - Math.sin(p * Math.PI) * R * .25;
+    const s = 1 - .75 * e, ang = Math.atan2(f.y1 - f.y0, f.x1 - f.x0);
+    c.save(); c.translate(x, y); c.rotate(ang + Math.PI / 2); c.scale(s, s);
+    c.strokeStyle = "#7a5230"; c.lineWidth = 4; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, H * .12); c.stroke();
+    c.fillStyle = "#555"; c.beginPath(); c.moveTo(0, -12); c.lineTo(-6, 0); c.lineTo(6, 0); c.fill();
+    c.fillStyle = tcol; c.fillRect(-6, H * .12 - 12, 12, 12);
+    c.restore();
+    if (p >= 1) { G.flying = null; land(f); }
+  } else if (canShoot()) {
+    const rr = Math.max(14, R * .13), steady = G.pressing && hold >= .9 && hold < 2.3;
+    c.lineWidth = 5; c.strokeStyle = "rgba(255,255,255,.9)"; c.beginPath(); c.arc(rx, ry, rr, 0, 7); c.stroke();
+    c.lineWidth = 3; c.strokeStyle = steady ? "#1fd66b" : tcol; c.beginPath(); c.arc(rx, ry, rr, 0, 7); c.stroke();
+    c.beginPath(); c.moveTo(rx - rr * 1.5, ry); c.lineTo(rx - rr * .4, ry); c.moveTo(rx + rr * .4, ry); c.lineTo(rx + rr * 1.5, ry);
+    c.moveTo(rx, ry - rr * 1.5); c.lineTo(rx, ry - rr * .4); c.moveTo(rx, ry + rr * .4); c.lineTo(rx, ry + rr * 1.5); c.stroke();
+    if (G.pressing) {
+      c.strokeStyle = steady ? "#1fd66b" : hold >= 2.3 ? "#ff4d4d" : "#ffcc33"; c.lineWidth = 6;
+      c.beginPath(); c.arc(rx, ry, rr + 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * draw); c.stroke();
+      if (hold >= 2.3) setHint("팔이 떨려요! 빨리 쏘세요");
+    }
+  }
+}
+
+/* ---------------- 소리 ---------------- */
+let ac = null;
+function ensureAudio() { try { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); } catch (e) { ac = null; } }
+function tone(type, f0, f1, dur, vol, delay = 0) {
+  if (!ac) return;
+  try {
+    const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur + .02);
+  } catch (e) {}
+}
+function twang() { tone("triangle", 220, 90, .18, .25); }
+function thunk(sc) { tone("square", 140, 60, .09, sc ? .18 : .06); if (sc >= 9) { tone("sine", 880, 880, .25, .15, .08); tone("sine", 1320, 1320, .3, .12, .18); } }
+
+render();
+}
+</script>
+</body>
+</html>
